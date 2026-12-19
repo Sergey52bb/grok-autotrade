@@ -9,12 +9,11 @@
     "preview": "vite preview"
   },
   "dependencies": {
-    "@ston-fi/sdk": "2.7.0",
     "@ston-fi/api": "0.32.0",
-    "@ton/ton": "latest"
+    "@ston-fi/sdk": "2.7.0",
+    "@ton/ton": "16.3.0"
   },
   "devDependencies": {
-    "vite": "latest",
-    "typescript": "latest"
+    "vite": "8.4.1"
   }
 }
