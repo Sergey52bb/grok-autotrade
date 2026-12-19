@@ -632,7 +632,7 @@ async function loadRealBalances() {
     if (data.ok) {
       const nano=BigInt(data.result);
       balanceTON=Number(nano)/1000000000;
-      document.getElementById('bal_TON').textContent=balanceTON.toFixed(4);
+            document.getElementById('bal_GRAM').textContent=balanceTON.toFixed(4);
       updateMainBalance();
     }
   } catch(error) {
