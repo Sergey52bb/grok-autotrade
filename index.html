@@ -641,7 +641,7 @@ async function loadRealBalances() {
 }
 
 function updateMainBalance() {
-  const ton=assets.find(a=>a.id==='TON');
+    const ton=assets.find(a=>a.id==='GRAM');
   const usd=(balanceTON*(ton && ton.price>0 ? ton.price : 0)).toFixed(2);
   document.getElementById('main_balance').innerHTML='$'+usd+' <span style="font-size:18px">USDT</span>';
 }
