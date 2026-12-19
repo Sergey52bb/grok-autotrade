@@ -118,6 +118,103 @@ input{width:100%;padding:17px;background:rgba(255,255,255,.05);border:1px solid 
         <p style="font-size:12px;opacity:.6">Secure Connection via TON Connect</p>
       </div>
     </div>
+    <div class="syn-swap">
+<style>
+.syn-swap{background:#070a18;border:1px solid var(--border);border-radius:25px;padding:8px;margin-top:14px;margin-bottom:15px}
+.s2-f1{animation:s2Bob 4s ease-in-out infinite}
+.s2-f2{animation:s2Bob 4s ease-in-out infinite;animation-delay:2s}
+@keyframes s2Bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
+.s2-sh{animation:s2Sh 3.6s ease-in-out infinite}
+@keyframes s2Sh{0%,50%{transform:translateX(0)}85%,100%{transform:translateX(130px)}}
+.s2-spin{transform-box:fill-box;transform-origin:50% 50%;animation:s2Spin 3.2s ease-in-out infinite}
+@keyframes s2Spin{0%,55%{transform:rotate(0)}78%,100%{transform:rotate(180deg)}}
+.s2-pulse{fill:none;stroke-width:1.5;transform-box:fill-box;transform-origin:50% 50%;animation:s2Pulse 3.2s ease-out infinite}
+@keyframes s2Pulse{0%,50%{opacity:0;transform:scale(1)}58%{opacity:.8}100%{opacity:0;transform:scale(2.3)}}
+.s2-floor{fill:none;stroke-width:1.2;animation:s2Floor 3.2s ease-in-out infinite}
+@keyframes s2Floor{0%,100%{opacity:.15}50%{opacity:.6}}
+.s2-tok{animation:s2Tok 5s ease-in-out infinite}
+@keyframes s2Tok{0%,100%{transform:translateY(0)}50%{transform:translateY(-7px)}}
+.s2-tw{animation:s2Tw 2.4s ease-in-out infinite}
+@keyframes s2Tw{0%,100%{opacity:.1}50%{opacity:1}}
+@media (prefers-reduced-motion:reduce){.s2-svg *{animation:none!important}.s2-dot{display:none}}
+</style>
+<svg class="s2-svg" width="100%" viewBox="0 0 332 190" role="img"><title>Coin swap animation</title><desc>Two 3D coins exchanging value around a swap button</desc>
+<defs>
+<radialGradient id="s2dome" cx=".5" cy=".55" r=".55"><stop offset="0" stop-color="#6f5bff" stop-opacity=".5"/><stop offset=".55" stop-color="#2fb6ff" stop-opacity=".16"/><stop offset="1" stop-color="#2fb6ff" stop-opacity="0"/></radialGradient>
+<radialGradient id="s2fB" cx=".32" cy=".28" r=".85"><stop offset="0" stop-color="#ffe29a"/><stop offset=".5" stop-color="#f7931a"/><stop offset="1" stop-color="#a9560a"/></radialGradient>
+<linearGradient id="s2rB" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff0c4"/><stop offset=".5" stop-color="#e8a23a"/><stop offset="1" stop-color="#8c4a08"/></linearGradient>
+<linearGradient id="s2gB" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff3cf"/><stop offset="1" stop-color="#b8680c"/></linearGradient>
+<linearGradient id="s2eB" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#6e3a06"/><stop offset=".5" stop-color="#d98d1f"/><stop offset="1" stop-color="#7a4107"/></linearGradient>
+<radialGradient id="s2fE" cx=".32" cy=".28" r=".85"><stop offset="0" stop-color="#d4dcff"/><stop offset=".5" stop-color="#627eea"/><stop offset="1" stop-color="#303b8c"/></radialGradient>
+<linearGradient id="s2rE" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#eef1ff"/><stop offset=".5" stop-color="#8fa0f0"/><stop offset="1" stop-color="#2c3772"/></linearGradient>
+<linearGradient id="s2gE" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#e6ebff"/><stop offset="1" stop-color="#3a4690"/></linearGradient>
+<linearGradient id="s2eE" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#232c66"/><stop offset=".5" stop-color="#6a7ce0"/><stop offset="1" stop-color="#2a3478"/></linearGradient>
+<linearGradient id="s2sh" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff" stop-opacity=".55"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+<radialGradient id="s2btn" cx=".35" cy=".3" r=".9"><stop offset="0" stop-color="#fff"/><stop offset=".6" stop-color="#c3c1e6"/><stop offset="1" stop-color="#6e6aa8"/></radialGradient>
+<clipPath id="s2cB"><circle r="40"/></clipPath>
+<clipPath id="s2cE"><circle r="40"/></clipPath>
+<g id="s2eb"><circle r="40" fill="url(#s2eB)"/></g>
+<g id="s2ee"><circle r="40" fill="url(#s2eE)"/></g>
+</defs>
+<ellipse cx="166" cy="92" rx="150" ry="92" fill="url(#s2dome)"/>
+<g stroke="rgba(130,150,255,.1)" stroke-width="1"><line x1="40" y1="0" x2="40" y2="80"/><line x1="103" y1="0" x2="103" y2="80"/><line x1="166" y1="0" x2="166" y2="60"/><line x1="229" y1="0" x2="229" y2="80"/><line x1="292" y1="0" x2="292" y2="80"/><line x1="0" y1="22" x2="332" y2="22"/><line x1="0" y1="48" x2="332" y2="48"/><line x1="0" y1="74" x2="332" y2="74"/></g>
+<ellipse class="s2-floor" cx="166" cy="152" rx="124" ry="16" stroke="#b6ff3c"/>
+<ellipse class="s2-floor" cx="166" cy="152" rx="96" ry="11" stroke="#4de3ff" style="animation-delay:1.6s"/>
+<g class="s2-f1"><g transform="translate(86,104)">
+<ellipse cx="-4" cy="42" rx="38" ry="7" fill="#7a5cff" opacity=".3"/>
+<use href="#s2eb" transform="translate(-5.4,8.4) rotate(32) scale(1,.72)"/>
+<use href="#s2eb" transform="translate(-4.5,7) rotate(32) scale(1,.72)"/>
+<use href="#s2eb" transform="translate(-3.6,5.6) rotate(32) scale(1,.72)"/>
+<use href="#s2eb" transform="translate(-2.7,4.2) rotate(32) scale(1,.72)"/>
+<use href="#s2eb" transform="translate(-1.8,2.8) rotate(32) scale(1,.72)"/>
+<use href="#s2eb" transform="translate(-.9,1.4) rotate(32) scale(1,.72)"/>
+<g transform="rotate(32) scale(1,.72)">
+<circle r="40" fill="url(#s2rB)"/>
+<circle r="38.4" fill="none" stroke="#6b3a05" stroke-opacity=".5" stroke-width="2.2" stroke-dasharray="1.3 1.5"/>
+<circle r="34" fill="url(#s2fB)"/>
+<circle r="34" fill="none" stroke="url(#s2gB)" stroke-width="1.6"/>
+<circle r="28.5" fill="none" stroke="#7a4306" stroke-opacity=".35" stroke-width="1"/>
+<g fill="#7a3f03" opacity=".55"><text x="1.6" y="17.6" text-anchor="middle" font-family="sans-serif" font-size="44" font-weight="800">B</text><rect x="-4.4" y="-21.4" width="3" height="6"/><rect x="3.6" y="-21.4" width="3" height="6"/><rect x="-4.4" y="17.6" width="3" height="6"/><rect x="3.6" y="17.6" width="3" height="6"/></g>
+<g fill="#fff6dc"><text x="0" y="16" text-anchor="middle" font-family="sans-serif" font-size="44" font-weight="800">B</text><rect x="-6" y="-23" width="3" height="6"/><rect x="2" y="-23" width="3" height="6"/><rect x="-6" y="16" width="3" height="6"/><rect x="2" y="16" width="3" height="6"/></g>
+<g clip-path="url(#s2cB)"><g transform="rotate(20)"><rect class="s2-sh" x="-64" y="-56" width="20" height="112" fill="url(#s2sh)"/></g></g>
+</g></g></g>
+<g class="s2-f2"><g transform="translate(246,104)">
+<ellipse cx="-4" cy="42" rx="38" ry="7" fill="#4de3ff" opacity=".22"/>
+<use href="#s2ee" transform="translate(-5.4,8.4) rotate(32) scale(1,.72)"/>
+<use href="#s2ee" transform="translate(-4.5,7) rotate(32) scale(1,.72)"/>
+<use href="#s2ee" transform="translate(-3.6,5.6) rotate(32) scale(1,.72)"/>
+<use href="#s2ee" transform="translate(-2.7,4.2) rotate(32) scale(1,.72)"/>
+<use href="#s2ee" transform="translate(-1.8,2.8) rotate(32) scale(1,.72)"/>
+<use href="#s2ee" transform="translate(-.9,1.4) rotate(32) scale(1,.72)"/>
+<g transform="rotate(32) scale(1,.72)">
+<circle r="40" fill="url(#s2rE)"/>
+<circle r="38.4" fill="none" stroke="#1f2a66" stroke-opacity=".5" stroke-width="2.2" stroke-dasharray="1.3 1.5"/>
+<circle r="34" fill="url(#s2fE)"/>
+<circle r="34" fill="none" stroke="url(#s2gE)" stroke-width="1.6"/>
+<circle r="28.5" fill="none" stroke="#1b2560" stroke-opacity=".35" stroke-width="1"/>
+<g transform="translate(1.6,2)" fill="#151d55" opacity=".5"><polygon points="0,-24 15,1 0,9 -15,1"/><polygon points="-15,5 0,12 15,5 0,25"/></g>
+<polygon points="0,-24 -15,1 0,9" fill="#fff"/>
+<polygon points="0,-24 15,1 0,9" fill="#cfd8ff"/>
+<polygon points="-15,5 0,12 0,25" fill="#e2e8ff"/>
+<polygon points="15,5 0,12 0,25" fill="#aab6f2"/>
+<g clip-path="url(#s2cE)"><g transform="rotate(20)"><rect class="s2-sh" x="-64" y="-56" width="20" height="112" fill="url(#s2sh)" style="animation-delay:1.8s"/></g></g>
+</g></g></g>
+<circle class="s2-pulse" cx="166" cy="104" r="22" stroke="#4de3ff"/>
+<circle cx="166" cy="104" r="22" fill="url(#s2btn)"/>
+<circle cx="166" cy="104" r="22" fill="none" stroke="#fff" stroke-opacity=".5" stroke-width="1"/>
+<g class="s2-spin"><g transform="translate(166,104)" fill="none" stroke="#2b2766" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M-10,-5 H9 M5,-9 L9,-5 L5,-1"/><path d="M10,5 H-9 M-5,1 L-9,5 L-5,9"/></g></g>
+<circle class="s2-dot" r="3.5" fill="#b6ff3c"><animateMotion dur="2.2s" repeatCount="indefinite" path="M118,86 Q166,56 214,86"/></circle>
+<circle class="s2-dot" r="3.5" fill="#b6ff3c"><animateMotion dur="2.2s" begin="-1.1s" repeatCount="indefinite" path="M118,86 Q166,56 214,86"/></circle>
+<circle class="s2-dot" r="3.5" fill="#4de3ff"><animateMotion dur="2.2s" begin="-.55s" repeatCount="indefinite" path="M214,124 Q166,152 118,124"/></circle>
+<circle class="s2-dot" r="3.5" fill="#4de3ff"><animateMotion dur="2.2s" begin="-1.65s" repeatCount="indefinite" path="M214,124 Q166,152 118,124"/></circle>
+<g class="s2-tok"><circle cx="34" cy="40" r="10" fill="#1d6fe8"/><polygon points="34,33 40,39 34,47 28,39" fill="#fff"/></g>
+<g class="s2-tok" style="animation-delay:2.5s"><circle cx="298" cy="36" r="10" fill="#26a17b"/><text x="298" y="41" text-anchor="middle" font-family="sans-serif" font-size="14" font-weight="700" fill="#fff">₮</text></g>
+<circle class="s2-tw" cx="60" cy="22" r="1.6" fill="#fff"/><circle class="s2-tw" cx="270" cy="18" r="1.6" fill="#b6ff3c" style="animation-delay:.8s"/><circle class="s2-tw" cx="150" cy="30" r="1.4" fill="#4de3ff" style="animation-delay:1.5s"/><circle class="s2-tw" cx="200" cy="40" r="1.4" fill="#fff" style="animation-delay:.4s"/><circle class="s2-tw" cx="312" cy="80" r="1.6" fill="#4de3ff" style="animation-delay:1.1s"/>
+<text x="86" y="176" text-anchor="middle" font-family="sans-serif" font-size="12" font-weight="700" fill="#cdd6ff" letter-spacing="1.5">BTC</text>
+<text x="166" y="176" text-anchor="middle" font-family="sans-serif" font-size="12" font-weight="700" fill="#b6ff3c" letter-spacing="2">SWAP</text>
+<text x="246" y="176" text-anchor="middle" font-family="sans-serif" font-size="12" font-weight="700" fill="#cdd6ff" letter-spacing="1.5">ETH</text>
+</svg>
+</div>
   </div>
 </div>
 
