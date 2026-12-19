@@ -548,7 +548,129 @@ function updateSwapUI() {
   calculateSwap();
 }
 
+const STON_API = 'https://api.ston.fi';
+const STON_SLIPPAGE = '0.01';
+const STON_TOKENS = {
+  GRAM: {addr:'ton', decimals:9, label:'GRAM'},
+  USDT: {addr:'EQCxE6mUtQJKFnGfaROTKOt1lZbDiiX1kCixRv7Nw2Id_sDs', decimals:6, label:'USDT'}
+};
+let quoteTimer = null;
+let quoteSeq = 0;
+let lastQuote = null;
+let lastQuoteKey = '';
+
+function toUnits(text, decimals) {
+  const s = String(text).trim();
+  if (!/^\d*\.?\d*$/.test(s) || s === '' || s === '.') return null;
+  const parts = s.split('.');
+  const frac = ((parts[1] || '') + '0'.repeat(decimals)).slice(0, decimals);
+  const digits = ((parts[0] || '0') + frac).replace(/^0+/, '');
+  return digits || '0';
+}
+
+function fromUnits(units, decimals, maxFrac) {
+  let s = String(units).replace(/^0+/, '') || '0';
+  while (s.length <= decimals) s = '0' + s;
+  const whole = s.slice(0, s.length - decimals);
+  let frac = s.slice(s.length - decimals).slice(0, maxFrac === undefined ? decimals : maxFrac).replace(/0+$/, '');
+  return frac ? whole + '.' + frac : whole;
+}
+
+function setSwapInfo(text) {
+  let box = document.getElementById('sw_info');
+  if (!box) {
+    box = document.createElement('div');
+    box.id = 'sw_info';
+    box.style.cssText = 'font-size:12px;line-height:1.6;opacity:.8;margin-top:16px;white-space:pre-line;min-height:20px';
+    const btn = document.querySelector('#scr_swap .btn-confirm');
+    if (btn && btn.parentNode) btn.parentNode.insertBefore(box, btn);
+  }
+  box.textContent = text;
+}
+
 function calculateSwap() {
+  const input = document.getElementById('sw_val');
+  const result = document.getElementById('sw_res');
+  const seq = ++quoteSeq;
+  clearTimeout(quoteTimer);
+  const from = STON_TOKENS[swapFrom];
+  const to = STON_TOKENS[swapTo];
+
+  if (from && to) {
+    const units = toUnits(input.value, from.decimals);
+    if (!units || units === '0') {
+      lastQuote = null;
+      lastQuoteKey = '';
+      result.value = '0.0';
+      setSwapInfo('Курс STON.fi · сеть TON\nВведи сумму, чтобы увидеть курс.');
+      return;
+    }
+    const key = swapFrom + '>' + swapTo + ':' + units;
+    if (key !== lastQuoteKey || !lastQuote) {
+      lastQuote = null;
+      result.value = '…';
+      setSwapInfo('Запрашиваю курс у STON.fi…');
+    }
+    quoteTimer = setTimeout(() => fetchStonQuote(seq, units, from, to, key), 600);
+    return;
+  }
+
+  lastQuote = null;
+  lastQuoteKey = '';
+  const amount = Number(input.value);
+  const f = assets.find(a => a.id === swapFrom);
+  const t = assets.find(a => a.id === swapTo);
+  if (amount > 0 && f && t && f.price > 0 && t.price > 0) {
+    result.value = ((amount * f.price) / t.price).toFixed(6);
+  } else {
+    result.value = '0.0';
+  }
+  setSwapInfo('Ориентировочный расчёт по ценам CoinGecko.\nРеальный обмен через STON.fi доступен только для пары GRAM ⇄ USDT.');
+}
+
+async function fetchStonQuote(seq, units, from, to, key) {
+  const result = document.getElementById('sw_res');
+  try {
+    const params = new URLSearchParams({
+      offer_address: from.addr,
+      ask_address: to.addr,
+      units: units,
+      slippage_tolerance: STON_SLIPPAGE
+    });
+    const response = await fetch(STON_API + '/v1/swap/simulate?' + params.toString(), {method: 'POST'});
+    if (!response.ok) throw new Error('HTTP ' + response.status);
+    const q = await response.json();
+    if (seq !== quoteSeq) return;
+    if (!q || !q.ask_units) throw new Error('в ответе нет суммы');
+    lastQuote = q;
+    lastQuoteKey = key;
+    result.value = fromUnits(q.ask_units, to.decimals, 6);
+
+    const lines = ['Курс STON.fi · сеть TON'];
+    const inAmt = Number(fromUnits(units, from.decimals));
+    const outAmt = Number(fromUnits(q.ask_units, to.decimals));
+    if (inAmt > 0 && outAmt > 0) {
+      lines.push('1 ' + from.label + ' ≈ ' + Number((outAmt / inAmt).toPrecision(6)) + ' ' + to.label);
+    }
+    if (q.min_ask_units) {
+      lines.push('Минимум при проскальзывании 1%: ' + fromUnits(q.min_ask_units, to.decimals, 6) + ' ' + to.label);
+    }
+    const impact = Number(q.price_impact);
+    if (Number.isFinite(impact)) {
+      lines.push('Влияние на цену: ' + (impact * 100).toFixed(2) + '%');
+    }
+    lines.push('Обновлено ' + new Date().toLocaleTimeString('ru-RU'));
+    setSwapInfo(lines.join('\n'));
+  } catch (error) {
+    if (seq !== quoteSeq) return;
+    lastQuote = null;
+    lastQuoteKey = '';
+    result.value = '—';
+    setSwapInfo('Не удалось получить курс STON.fi: ' + error.message + '\nПопробуй ещё раз или измени сумму.');
+  }
+}
+
+function calculateSwapOld() {
   const amount = Number(document.getElementById('sw_val').value);
   const result = document.getElementById('sw_res');
   const from = assets.find(a=>a.id===swapFrom);
