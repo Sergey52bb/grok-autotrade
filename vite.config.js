@@ -1,6 +1,8 @@
-
 import { defineConfig } from 'vite';
 
 export default defineConfig({
-  base: '/grok-autotrade/'
+  base: '/grok-autotrade/',
+  build: {
+    cssMinify: false
+  }
 });
