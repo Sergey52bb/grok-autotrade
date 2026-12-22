@@ -752,7 +752,40 @@ function swapReverse() {
   updateSwapUI();
 }
 
-function confirmSwap() {
+let swapBusy = false;
+async function confirmSwap() {
+  if (swapBusy) return;
+  if (!STON_TOKENS[swapFrom] || !STON_TOKENS[swapTo]) {
+    setSwapInfo('Реальный обмен пока доступен только для пары GRAM ⇄ USDT.');
+    return;
+  }
+  if (!tonConnectUI || !tonConnectUI.connected || !currentAddr) {
+    setSwapInfo('Сначала подключи кошелёк на экране с кошельком (правая иконка внизу).');
+    return;
+  }
+  if (!window.SynSwap) {
+    setSwapInfo('Модуль обмена ещё загружается. Подожди пару секунд и нажми снова.');
+    return;
+  }
+  swapBusy = true;
+  setSwapInfo('Готовлю транзакцию…');
+  try {
+    const prepared = await window.SynSwap.prepare({
+      from: swapFrom,
+      to: swapTo,
+      amountText: document.getElementById('sw_val').value,
+      walletAddress: currentAddr,
+      balanceGram: balanceTON
+    });
+    setSwapInfo(prepared.summaryText + '\n\nПРОВЕРКА: транзакция собрана, но НЕ отправлена.');
+  } catch (error) {
+    setSwapInfo('Не удалось подготовить обмен: ' + error.message);
+  } finally {
+    swapBusy = false;
+  }
+}
+
+function confirmSwapOld() {
   if (!tonConnectUI || !tonConnectUI.connected) {
     tg.showAlert('Сначала подключи кошелёк.');
     return;
