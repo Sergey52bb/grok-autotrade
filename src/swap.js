@@ -163,3 +163,13 @@ window.SynSwap = {
   _parseUnits: parseUnits,
   _formatUnits: formatUnits
 };
+window.SynSwap.USDT_ADDRESS = TOKENS.USDT.candidates[0];
+window.SynSwap.getJettonBalance = async function (walletAddress, assetAddress) {
+  try {
+    const asset = await new StonApiClient().getWalletAsset({ walletAddress, assetAddress });
+    return asset && asset.balance ? String(asset.balance) : '0';
+  } catch (error) {
+    if (/404/.test(String(error && (error.message || error.status || error.statusCode)))) return '0';
+    throw error;
+  }
+};
