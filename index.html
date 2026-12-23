@@ -753,7 +753,166 @@ function swapReverse() {
 }
 
 let swapBusy = false;
+let pendingSwap = null;
+let lastSendAt = 0;
+let swapTrackId = 0;
+const SWAP_PENDING_TTL = 60000;
+const SWAP_SEND_GUARD = 30000;
+const SWAP_POLL_MS = 6000;
+const SWAP_POLL_COUNT = 12;
+
+function swapKey() {
+  return swapFrom + '>' + swapTo + ':' + document.getElementById('sw_val').value.trim();
+}
+
+function swapButton() {
+  return document.querySelector('#scr_swap .btn-confirm');
+}
+
+function resetSwapButton() {
+  const btn = swapButton();
+  if (btn) {
+    btn.textContent = 'Confirm Swap';
+    btn.disabled = false;
+  }
+}
+
+function clearPendingSwap() {
+  pendingSwap = null;
+  resetSwapButton();
+}
+
+setInterval(function () {
+  if (!pendingSwap) return;
+  if (Date.now() - pendingSwap.createdAt > SWAP_PENDING_TTL) {
+    clearPendingSwap();
+    setSwapInfo('Котировка устарела. Нажми Confirm Swap, чтобы получить новую.');
+  } else if (pendingSwap.key !== swapKey()) {
+    clearPendingSwap();
+  }
+}, 1000);
+
+function swapSleep(ms) {
+  return new Promise(function (resolve) { setTimeout(resolve, ms); });
+}
+
+function isUserReject(error) {
+  const text = String(error && ((error.name || '') + ' ' + (error.message || '')));
+  return /UserReject|declin|reject|cancel/i.test(text);
+}
+
+async function readUsdtBalance() {
+  try {
+    return BigInt(await window.SynSwap.getJettonBalance(currentAddr, window.SynSwap.USDT_ADDRESS));
+  } catch (error) {
+    return null;
+  }
+}
+
+async function trackSwapResult(pending) {
+  const myId = ++swapTrackId;
+  const fmt = function (units) { return window.SynSwap._formatUnits(units.toString(), 6, 6); };
+  for (let i = 1; i <= SWAP_POLL_COUNT; i++) {
+    await swapSleep(SWAP_POLL_MS);
+    if (swapTrackId !== myId) return;
+    await loadRealBalances();
+    const usdtNow = await readUsdtBalance();
+    if (swapTrackId !== myId) return;
+    const lines = ['Транзакция отправлена. Жду выполнения обмена… (' + Math.round(i * SWAP_POLL_MS / 1000) + ' с)'];
+    lines.push('GRAM: ' + pending.gramBefore.toFixed(4) + ' → ' + balanceTON.toFixed(4));
+    if (pending.usdtBefore !== null && usdtNow !== null) {
+      lines.push('USDT: ' + fmt(pending.usdtBefore) + ' → ' + fmt(usdtNow));
+      if (pending.to === 'USDT' && usdtNow > pending.usdtBefore) {
+        lines[0] = 'Обмен выполнен.';
+        lines.push('Получено: ' + fmt(usdtNow - pending.usdtBefore) + ' USDT');
+        setSwapInfo(lines.join('\n'));
+        return;
+      }
+    }
+    setSwapInfo(lines.join('\n'));
+  }
+  setSwapInfo('Пока не вижу результата.\nПроверь историю в Tonkeeper: обмен может занять до минуты.\nЕсли обмен не прошёл в сети, STON.fi вернёт монеты автоматически.');
+}
+
+async function sendPendingSwap() {
+  const pending = pendingSwap;
+  if (!pending) return;
+  if (Date.now() - lastSendAt < SWAP_SEND_GUARD) {
+    setSwapInfo('Подожди: предыдущий обмен ещё обрабатывается.');
+    return;
+  }
+  swapBusy = true;
+  const btn = swapButton();
+  if (btn) btn.disabled = true;
+  try {
+    setSwapInfo('Открываю Tonkeeper…\nПроверь в кошельке получателя и сумму, затем подтверди.');
+    const account = tonConnectUI.account;
+    lastSendAt = Date.now();
+    pendingSwap = null;
+    await tonConnectUI.sendTransaction({
+      validUntil: pending.prepared.validUntil,
+      network: '-239',
+      from: account ? account.address : undefined,
+      messages: [pending.prepared.message]
+    });
+    trackSwapResult(pending);
+  } catch (error) {
+    if (isUserReject(error)) {
+      lastSendAt = 0;
+      setSwapInfo('Отменено в кошельке. Ничего не списано.');
+    } else {
+      setSwapInfo('Не удалось отправить: ' + (error && error.message ? error.message : error) + '\nПрежде чем пробовать снова, проверь историю в Tonkeeper.');
+    }
+  } finally {
+    swapBusy = false;
+    resetSwapButton();
+  }
+}
+
 async function confirmSwap() {
+  if (swapBusy) return;
+  if (!STON_TOKENS[swapFrom] || !STON_TOKENS[swapTo]) {
+    setSwapInfo('Реальный обмен пока доступен только для пары GRAM ⇄ USDT.');
+    return;
+  }
+  if (!tonConnectUI || !tonConnectUI.connected || !currentAddr) {
+    setSwapInfo('Сначала подключи кошелёк на экране с кошельком (правая иконка внизу).');
+    return;
+  }
+  if (!window.SynSwap) {
+    setSwapInfo('Модуль обмена ещё загружается. Подожди пару секунд и нажми снова.');
+    return;
+  }
+  if (pendingSwap && pendingSwap.key === swapKey() && Date.now() - pendingSwap.createdAt <= SWAP_PENDING_TTL) {
+    await sendPendingSwap();
+    return;
+  }
+  clearPendingSwap();
+  swapTrackId++;
+  swapBusy = true;
+  setSwapInfo('Готовлю транзакцию…');
+  try {
+    const key = swapKey();
+    const prepared = await window.SynSwap.prepare({
+      from: swapFrom,
+      to: swapTo,
+      amountText: document.getElementById('sw_val').value,
+      walletAddress: currentAddr,
+      balanceGram: balanceTON
+    });
+    const usdtBefore = await readUsdtBalance();
+    pendingSwap = { prepared: prepared, key: key, createdAt: Date.now(), to: swapTo, gramBefore: balanceTON, usdtBefore: usdtBefore };
+    const btn = swapButton();
+    if (btn) btn.textContent = 'Отправить в Tonkeeper';
+    setSwapInfo(prepared.summaryText + '\n\nПроверь данные. Если всё верно, нажми «Отправить в Tonkeeper» в течение минуты. Обмен нужно будет подтвердить ещё и в самом кошельке.');
+  } catch (error) {
+    setSwapInfo('Не удалось подготовить обмен: ' + error.message);
+  } finally {
+    swapBusy = false;
+  }
+}
+
+async function confirmSwapPrev() {
   if (swapBusy) return;
   if (!STON_TOKENS[swapFrom] || !STON_TOKENS[swapTo]) {
     setSwapInfo('Реальный обмен пока доступен только для пары GRAM ⇄ USDT.');
