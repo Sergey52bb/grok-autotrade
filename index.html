@@ -1018,6 +1018,17 @@ async function loadRealBalances() {
 }
 
 function updateMainBalance() {
+  const ton = assets.find(a => a.id === 'GRAM');
+  const usdt = assets.find(a => a.id === 'USDT');
+  if (!currentAddr) window.usdtBalance = 0;
+  const usdtAmount = window.usdtBalance || 0;
+  const total = balanceTON * (ton && ton.price > 0 ? ton.price : 0) + usdtAmount * (usdt && usdt.price > 0 ? usdt.price : 1);
+  document.getElementById('main_balance').innerHTML = '$' + total.toFixed(2) + ' <span style="font-size:18px">USDT</span>';
+  const usdtEl = document.getElementById('bal_USDT');
+  if (usdtEl) usdtEl.textContent = usdtAmount > 0 ? usdtAmount.toFixed(4) : '0.00';
+}
+
+function updateMainBalanceOld() {
     const ton=assets.find(a=>a.id==='GRAM');
   const usd=(balanceTON*(ton && ton.price>0 ? ton.price : 0)).toFixed(2);
   document.getElementById('main_balance').innerHTML='$'+usd+' <span style="font-size:18px">USDT</span>';
