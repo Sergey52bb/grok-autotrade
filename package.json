@@ -12,6 +12,7 @@
     "@ston-fi/api": "0.32.0",
     "@ston-fi/sdk": "2.7.0",
     "@ton/ton": "16.3.0",
+    "@tonconnect/ui": "2.0.9",
     "buffer": "6.0.3"
   },
   "devDependencies": {
