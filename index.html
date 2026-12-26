@@ -488,7 +488,118 @@ function closeModal(id) {
   if (modal) modal.style.display='none';
 }
 
+function crc16Ton(bytes) {
+  let crc = 0;
+  for (let i = 0; i < bytes.length; i++) {
+    crc ^= bytes[i] << 8;
+    for (let j = 0; j < 8; j++) {
+      crc = (crc & 0x8000) ? ((crc << 1) ^ 0x1021) & 0xffff : (crc << 1) & 0xffff;
+    }
+  }
+  return crc;
+}
+
+function toBase64Url(bytes) {
+  let bin = '';
+  for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+  return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_');
+}
+
+function rawToFriendly(raw, bounceable) {
+  const m = /^(-?\d+):([0-9a-fA-F]{64})$/.exec(String(raw).trim());
+  if (!m) return null;
+  const wc = parseInt(m[1], 10);
+  if (wc !== 0 && wc !== -1) return null;
+  const bytes = new Uint8Array(36);
+  bytes[0] = bounceable ? 0x11 : 0x51;
+  bytes[1] = wc & 0xff;
+  for (let i = 0; i < 32; i++) bytes[2 + i] = parseInt(m[2].substr(i * 2, 2), 16);
+  const crc = crc16Ton(bytes.subarray(0, 34));
+  bytes[34] = (crc >> 8) & 0xff;
+  bytes[35] = crc & 0xff;
+  return toBase64Url(bytes);
+}
+
+function parseTonAddress(text) {
+  const s = String(text).trim();
+  if (!s) return { ok: false, reason: 'Введи адрес получателя.' };
+  const raw = /^(-?\d+):([0-9a-fA-F]{64})$/.exec(s);
+  if (raw) {
+    if (raw[1] !== '0') return { ok: false, reason: 'Поддерживаются только адреса в рабочей цепочке 0.' };
+    return { ok: true, friendly: rawToFriendly(s, false) };
+  }
+  if (!/^[A-Za-z0-9_+\/-]{48}$/.test(s)) {
+    return { ok: false, reason: 'Адрес должен состоять из 48 символов (например, UQ… или EQ…).' };
+  }
+  let bin;
+  try {
+    bin = atob(s.replace(/-/g, '+').replace(/_/g, '/'));
+  } catch (error) {
+    return { ok: false, reason: 'Адрес содержит недопустимые символы.' };
+  }
+  if (bin.length !== 36) return { ok: false, reason: 'Адрес имеет неверную длину.' };
+  const bytes = new Uint8Array(36);
+  for (let i = 0; i < 36; i++) bytes[i] = bin.charCodeAt(i);
+  const crc = crc16Ton(bytes.subarray(0, 34));
+  if (((crc >> 8) & 0xff) !== bytes[34] || (crc & 0xff) !== bytes[35]) {
+    return { ok: false, reason: 'Контрольная сумма адреса не сходится: в адресе опечатка.' };
+  }
+  const tag = bytes[0];
+  if (tag & 0x80) return { ok: false, reason: 'Это адрес тестовой сети, а кошелёк работает в основной.' };
+  if (tag !== 0x11 && tag !== 0x51) return { ok: false, reason: 'Неизвестный тип адреса.' };
+  if (bytes[1] !== 0) return { ok: false, reason: 'Поддерживаются только адреса в рабочей цепочке 0.' };
+  return { ok: true, friendly: s };
+}
+
+function refreshReceiveAddress() {
+  const friendly = currentAddr ? rawToFriendly(currentAddr, false) : null;
+  if (!friendly) return;
+  document.getElementById('full_addr').textContent = friendly;
+  const box = document.getElementById('qrcode');
+  box.innerHTML = '';
+  if (typeof QRCode !== 'undefined') {
+    new QRCode(box, { text: friendly, width: 150, height: 150 });
+  }
+}
+
+function setReceiveNote() {
+  const view = document.getElementById('view_deposit');
+  if (!view) return;
+  let note = document.getElementById('recv_note');
+  if (!note) {
+    note = document.createElement('p');
+    note.id = 'recv_note';
+    note.style.cssText = 'font-size:12px;line-height:1.5;opacity:.85;text-align:center;margin:10px 0 14px';
+    const copyBtn = view.querySelector('.btn-confirm');
+    view.insertBefore(note, copyBtn);
+  }
+  note.textContent = menuAssetId === 'USDT'
+    ? 'Только USDT в сети TON (jetton). Токены из других сетей (ERC-20, TRC-20 и т.д.) на этот адрес отправлять нельзя: они будут потеряны.'
+    : 'Только GRAM (TON) в сети TON.';
+}
+
 function switchModalView(view) {
+  if (view === 'deposit' || view === 'send') {
+    const allowed = view === 'deposit' ? RECEIVE_ASSETS : SEND_ASSETS;
+    if (!allowed.includes(menuAssetId)) {
+      const asset = assets.find(item => item.id === menuAssetId);
+      const name = asset ? asset.name : menuAssetId;
+      tg.showAlert(view === 'deposit'
+        ? name + ' не живёт в сети TON, поэтому этот кошелёк не может его принять. Действие отключено, чтобы ты не потерял средства.'
+        : 'Отправка ' + name + ' пока недоступна. Сейчас можно отправлять только GRAM.');
+      return;
+    }
+    if (view === 'deposit') {
+      refreshReceiveAddress();
+      setReceiveNote();
+    }
+  }
+  document.querySelectorAll('.modal-view').forEach(el => el.classList.remove('active'));
+  const target = document.getElementById('view_' + view);
+  if (target) target.classList.add('active');
+}
+
+function switchModalViewOld(view) {
   document.querySelectorAll('.modal-view').forEach(el=>el.classList.remove('active'));
   const target = document.getElementById('view_'+view);
   if (target) target.classList.add('active');
