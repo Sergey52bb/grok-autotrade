@@ -474,7 +474,21 @@ function showTab(id,el) {
   if (el) el.classList.add('active');
 }
 
+let menuAssetId = '';
+const RECEIVE_ASSETS = ['GRAM', 'USDT'];
+const SEND_ASSETS = ['GRAM'];
+
 function showAssetMenu(id) {
+  const asset = assets.find(item => item.id === id);
+  if (!asset) return;
+  menuAssetId = id;
+  document.getElementById('menu_title').textContent = asset.name;
+  document.querySelectorAll('.cur_asset').forEach(el => el.textContent = asset.id);
+  switchModalView('menu');
+  document.getElementById('universal_modal').style.display = 'flex';
+}
+
+function showAssetMenuOld(id) {
   const asset = assets.find(item=>item.id===id);
   if (!asset) return;
   document.getElementById('menu_title').textContent = asset.name;
