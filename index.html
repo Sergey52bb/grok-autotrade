@@ -957,7 +957,74 @@ function confirmSwapOld() {
   tg.showAlert('Это пока калькулятор курса. Реальный обмен через DEX ещё не подключён; средства не отправлялись.');
 }
 
+const SEND_MAX_GRAM = '1';
+const SEND_FEE_RESERVE = 0.05;
+let sendBusy = false;
+
 async function confirmSend() {
+  if (sendBusy) return;
+  if (!tonConnectUI || !tonConnectUI.connected || !currentAddr) {
+    tg.showAlert('Сначала подключи кошелёк.');
+    return;
+  }
+  if (menuAssetId !== 'GRAM') {
+    tg.showAlert('Сейчас можно отправлять только GRAM.');
+    return;
+  }
+  const addr = parseTonAddress(document.getElementById('send_addr').value);
+  if (!addr.ok) {
+    tg.showAlert(addr.reason);
+    return;
+  }
+  const units = toUnits(document.getElementById('send_amount').value, 9);
+  if (!units || units === '0') {
+    tg.showAlert('Введи корректную сумму.');
+    return;
+  }
+  if (document.getElementById('send_memo').value.trim()) {
+    tg.showAlert('Поле Memo пока не поддерживается в этой версии. Удали Memo перед отправкой.');
+    return;
+  }
+  if (BigInt(units) > BigInt(toUnits(SEND_MAX_GRAM, 9))) {
+    tg.showAlert('Лимит тестовой версии: не больше ' + SEND_MAX_GRAM + ' GRAM за один перевод.');
+    return;
+  }
+  const amountGram = Number(units) / 1000000000;
+  if (amountGram + SEND_FEE_RESERVE > balanceTON) {
+    tg.showAlert('Не хватает GRAM: нужна сумма плюс ' + SEND_FEE_RESERVE + ' на комиссию сети. Баланс: ' + balanceTON.toFixed(4) + '.');
+    return;
+  }
+  const amountShown = fromUnits(units, 9);
+  tg.showConfirm('Отправить ' + amountShown + ' GRAM на адрес:\n' + addr.friendly + '\n\nПроверь адрес до последнего символа. Перевод необратим.', async function (confirmed) {
+    if (!confirmed || sendBusy) return;
+    sendBusy = true;
+    try {
+      const account = tonConnectUI.account;
+      await tonConnectUI.sendTransaction({
+        validUntil: Math.floor(Date.now() / 1000) + 300,
+        network: '-239',
+        from: account ? account.address : undefined,
+        messages: [{ address: addr.friendly, amount: units }]
+      });
+      document.getElementById('send_addr').value = '';
+      document.getElementById('send_amount').value = '';
+      document.getElementById('send_memo').value = '';
+      tg.showAlert('Запрос передан кошельку. Подтверди перевод в Tonkeeper.');
+      setTimeout(loadRealBalances, 20000);
+      setTimeout(loadRealBalances, 60000);
+    } catch (error) {
+      if (isUserReject(error)) {
+        tg.showAlert('Отменено в кошельке. Ничего не списано.');
+      } else {
+        tg.showAlert('Ошибка отправки: ' + (error && error.message ? error.message : error) + '\nПроверь историю в Tonkeeper, прежде чем повторять.');
+      }
+    } finally {
+      sendBusy = false;
+    }
+  });
+}
+
+async function confirmSendOld() {
   if (!tonConnectUI || !tonConnectUI.connected || !currentAddr) {
     tg.showAlert('Сначала подключи кошелёк.');
     return;
