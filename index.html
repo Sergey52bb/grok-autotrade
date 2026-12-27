@@ -305,6 +305,33 @@ const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : 
 tg.ready();
 tg.expand();
 
+(function () {
+  const nativeAlert = typeof tg.showAlert === 'function' ? tg.showAlert.bind(tg) : null;
+  const nativeConfirm = typeof tg.showConfirm === 'function' ? tg.showConfirm.bind(tg) : null;
+  function safeAlert(message) {
+    try {
+      if (!nativeAlert) throw new Error('no native alert');
+      nativeAlert(message);
+    } catch (error) {
+      alert(message);
+    }
+  }
+  function safeConfirm(message, callback) {
+    try {
+      if (!nativeConfirm) throw new Error('no native confirm');
+      nativeConfirm(message, callback);
+    } catch (error) {
+      callback(confirm(message));
+    }
+  }
+  try {
+    Object.defineProperty(tg, 'showAlert', { value: safeAlert, configurable: true, writable: true });
+    Object.defineProperty(tg, 'showConfirm', { value: safeConfirm, configurable: true, writable: true });
+  } catch (error) {
+    try { tg.showAlert = safeAlert; tg.showConfirm = safeConfirm; } catch (ignored) {}
+  }
+})();
+
 const assets = [
   {id:'GRAM',name:'Toncoin',price:0,cg:'the-open-network',img:'https://raw.githubusercontent.com/trustwallet/assets/master/blockchains/ton/info/logo.png'},
   {id:'Bitcoin',name:'Bitcoin',price:0,cg:'bitcoin',img:'https://raw.githubusercontent.com/trustwallet/assets/master/blockchains/bitcoin/info/logo.png'},
