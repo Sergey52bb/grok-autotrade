@@ -1113,7 +1113,166 @@ const SEND_MAX_GRAM = '1';
 const SEND_FEE_RESERVE = 0.05;
 let sendBusy = false;
 
+const SEND_PENDING_TTL = 60000;
+const SEND_GUARD_MS = 30000;
+const SEND_DUPLICATE_MS = 120000;
+let pendingSend = null;
+let lastSendTime = 0;
+let lastSendKey = '';
+
+function describeSendError(error) {
+  const text = String(error && ((error.name || '') + ' ' + (error.message || '')));
+  if (/UserReject|declin|reject/i.test(text)) {
+    return { kind: 'rejected', message: 'Отменено в кошельке. Ничего не списано.' };
+  }
+  if (/not sent|abort|cancel/i.test(text)) {
+    return { kind: 'closed', message: 'Окно ожидания закрыто. Это не отмена: если ты уже подтвердил в Tonkeeper, операция выполнится. Проверь историю в Tonkeeper, прежде чем повторять.' };
+  }
+  return { kind: 'error', message: 'Ошибка отправки: ' + (error && error.message ? error.message : error) + '\nПроверь историю в Tonkeeper, прежде чем повторять.' };
+}
+
+function sendKeyNow() {
+  return [
+    menuAssetId,
+    document.getElementById('send_addr').value.trim(),
+    document.getElementById('send_amount').value.trim(),
+    document.getElementById('send_memo').value.trim()
+  ].join('|');
+}
+
+function sendButton() {
+  return document.querySelector('#view_send .btn-confirm');
+}
+
+function resetSendButton() {
+  const btn = sendButton();
+  if (btn) {
+    btn.textContent = 'Confirm Send';
+    btn.disabled = false;
+  }
+}
+
+function setSendInfo(text) {
+  const view = document.getElementById('view_send');
+  if (!view) return;
+  let box = document.getElementById('send_info');
+  if (!box) {
+    box = document.createElement('div');
+    box.id = 'send_info';
+    box.style.cssText = 'font-size:12px;line-height:1.6;opacity:.9;margin:10px 0;white-space:pre-line;word-break:break-all';
+    view.insertBefore(box, sendButton());
+  }
+  box.textContent = text;
+}
+
+setInterval(function () {
+  if (!pendingSend) return;
+  if (Date.now() - pendingSend.createdAt > SEND_PENDING_TTL) {
+    pendingSend = null;
+    resetSendButton();
+    setSendInfo('Данные устарели. Нажми Confirm Send ещё раз.');
+  } else if (pendingSend.key !== sendKeyNow()) {
+    pendingSend = null;
+    resetSendButton();
+    setSendInfo('');
+  }
+}, 1000);
+
+async function sendPendingTransfer() {
+  const pending = pendingSend;
+  if (!pending) return;
+  sendBusy = true;
+  const btn = sendButton();
+  if (btn) btn.disabled = true;
+  lastSendTime = Date.now();
+  lastSendKey = pending.key;
+  pendingSend = null;
+  try {
+    setSendInfo('Открываю Tonkeeper…\nПроверь получателя и сумму в кошельке и подтверди.\nЕсли ты уже подтвердил, а здесь всё ещё ожидание, ничего повторно не отправляй: сначала проверь историю в Tonkeeper.');
+    const account = tonConnectUI.account;
+    await tonConnectUI.sendTransaction({
+      validUntil: Math.floor(Date.now() / 1000) + 300,
+      network: '-239',
+      from: account ? account.address : undefined,
+      messages: [{ address: pending.friendly, amount: pending.units }]
+    });
+    document.getElementById('send_addr').value = '';
+    document.getElementById('send_amount').value = '';
+    document.getElementById('send_memo').value = '';
+    setSendInfo('Перевод отправлен. Повторно ничего нажимать не нужно: баланс обновится через несколько секунд.');
+    setTimeout(loadRealBalances, 20000);
+    setTimeout(loadRealBalances, 60000);
+  } catch (error) {
+    const info = describeSendError(error);
+    if (info.kind === 'rejected') {
+      lastSendTime = 0;
+      lastSendKey = '';
+    }
+    setSendInfo(info.message);
+  } finally {
+    sendBusy = false;
+    resetSendButton();
+  }
+}
+
 async function confirmSend() {
+  if (sendBusy) return;
+  if (!tonConnectUI || !tonConnectUI.connected || !currentAddr) {
+    tg.showAlert('Сначала подключи кошелёк.');
+    return;
+  }
+  if (menuAssetId !== 'GRAM') {
+    tg.showAlert('Сейчас можно отправлять только GRAM.');
+    return;
+  }
+  const addr = parseTonAddress(document.getElementById('send_addr').value);
+  if (!addr.ok) {
+    tg.showAlert(addr.reason);
+    return;
+  }
+  const units = toUnits(document.getElementById('send_amount').value, 9);
+  if (!units || units === '0') {
+    tg.showAlert('Введи корректную сумму.');
+    return;
+  }
+  if (document.getElementById('send_memo').value.trim()) {
+    tg.showAlert('Поле Memo пока не поддерживается в этой версии. Удали Memo перед отправкой.');
+    return;
+  }
+  if (BigInt(units) > BigInt(toUnits(SEND_MAX_GRAM, 9))) {
+    tg.showAlert('Лимит тестовой версии: не больше ' + SEND_MAX_GRAM + ' GRAM за один перевод.');
+    return;
+  }
+  const amountGram = Number(units) / 1000000000;
+  if (amountGram + SEND_FEE_RESERVE > balanceTON) {
+    tg.showAlert('Не хватает GRAM: нужна сумма плюс ' + SEND_FEE_RESERVE + ' на комиссию сети. Баланс: ' + balanceTON.toFixed(4) + '.');
+    return;
+  }
+  const key = sendKeyNow();
+  if (pendingSend && pendingSend.key === key && Date.now() - pendingSend.createdAt <= SEND_PENDING_TTL) {
+    await sendPendingTransfer();
+    return;
+  }
+  const sinceLast = Date.now() - lastSendTime;
+  if (sinceLast < SEND_GUARD_MS) {
+    pendingSend = null;
+    resetSendButton();
+    setSendInfo('Подожди: предыдущий перевод ещё обрабатывается. Проверь историю в Tonkeeper.');
+    return;
+  }
+  if (key === lastSendKey && sinceLast < SEND_DUPLICATE_MS) {
+    pendingSend = null;
+    resetSendButton();
+    setSendInfo('Такой же перевод (тот же адрес и сумма) уже отправлялся меньше двух минут назад. Проверь историю в Tonkeeper. Если нужен ещё один, подожди пару минут.');
+    return;
+  }
+  pendingSend = { key: key, createdAt: Date.now(), friendly: addr.friendly, units: units };
+  const btn = sendButton();
+  if (btn) btn.textContent = 'Отправить в Tonkeeper';
+  setSendInfo('Проверь данные:\nОтправить ' + fromUnits(units, 9) + ' GRAM\nПолучатель:\n' + addr.friendly + '\n\nЕсли всё верно, нажми «Отправить в Tonkeeper» в течение минуты. Перевод необратим.');
+}
+
+async function confirmSendPrev() {
   if (sendBusy) return;
   if (!tonConnectUI || !tonConnectUI.connected || !currentAddr) {
     tg.showAlert('Сначала подключи кошелёк.');
