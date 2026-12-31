@@ -1009,6 +1009,38 @@ async function sendPendingSwap() {
     });
     trackSwapResult(pending);
   } catch (error) {
+    const info = describeSendError(error);
+    if (info.kind === 'rejected') lastSendAt = 0;
+    setSwapInfo(info.message);
+  } finally {
+    swapBusy = false;
+    resetSwapButton();
+  }
+}
+
+async function sendPendingSwapPrev() {
+  const pending = pendingSwap;
+  if (!pending) return;
+  if (Date.now() - lastSendAt < SWAP_SEND_GUARD) {
+    setSwapInfo('Подожди: предыдущий обмен ещё обрабатывается.');
+    return;
+  }
+  swapBusy = true;
+  const btn = swapButton();
+  if (btn) btn.disabled = true;
+  try {
+    setSwapInfo('Открываю Tonkeeper…\nПроверь в кошельке получателя и сумму, затем подтверди.');
+    const account = tonConnectUI.account;
+    lastSendAt = Date.now();
+    pendingSwap = null;
+    await tonConnectUI.sendTransaction({
+      validUntil: pending.prepared.validUntil,
+      network: '-239',
+      from: account ? account.address : undefined,
+      messages: [pending.prepared.message]
+    });
+    trackSwapResult(pending);
+  } catch (error) {
     if (isUserReject(error)) {
       lastSendAt = 0;
       setSwapInfo('Отменено в кошельке. Ничего не списано.');
