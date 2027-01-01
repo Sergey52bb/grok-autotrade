@@ -257,7 +257,7 @@ input{width:100%;padding:17px;background:rgba(255,255,255,.05);border:1px solid 
       <input type="text" id="send_memo" placeholder="Memo (Optional)">
       <input type="number" id="send_amount" placeholder="Amount" min="0">
       <button class="btn-confirm" onclick="confirmSend()">Confirm Send</button>
-      <p style="font-size:11px;opacity:.5">Сейчас отправка реализована только для TON. Memo не передаётся.</p>
+      <p style="font-size:11px;opacity:.5">Только GRAM. Лимит 1 GRAM за перевод. Memo не поддерживается.</p>
     </div>
     <button class="btn-confirm" style="background:transparent;color:#fff;opacity:.45;margin-top:10px" onclick="closeModal('universal_modal')">CLOSE</button>
   </div>
@@ -400,25 +400,8 @@ function init() {
     details.className = 'asset-details';
     const name = document.createElement('div');
     name.className = 'asset-name';
-    name.textContent = asset.id === 'TON' ? 'GRAM' : asset.id;
+    name.textContent = asset.id;
 
-if (asset.id === 'TON') {
-    const badge = document.createElement('span');
-    badge.textContent = 'TON';
-    badge.style.cssText = `
-        display:block;
-        width:max-content;
-        margin-top:4px;
-        padding:2px 7px;
-        border-radius:10px;
-        background:#168BFF;
-        color:#fff;
-        font-size:9px;
-        font-weight:700;
-        letter-spacing:0.5px;
-    `;
-    name.appendChild(badge);
-}
     const price = document.createElement('div');
     price.className = 'asset-price';
     price.id = 'price_'+asset.id;
@@ -472,8 +455,9 @@ if (asset.id === 'TON') {
     tonConnectUI.onStatusChange(wallet=>{
       if (wallet && wallet.account) {
         currentAddr = wallet.account.address;
-        document.getElementById('addr_display').textContent = currentAddr.slice(0,8)+'...';
-        document.getElementById('full_addr').textContent = currentAddr;
+        const friendlyAddr = rawToFriendly(currentAddr, false);
+        document.getElementById('addr_display').textContent = friendlyAddr ? friendlyAddr.slice(0, 6) + '…' + friendlyAddr.slice(-4) : currentAddr.slice(0, 8) + '...';
+        document.getElementById('full_addr').textContent = friendlyAddr || currentAddr;
         document.getElementById('qrcode').innerHTML = '';
         if (typeof QRCode !== 'undefined') {
           new QRCode(document.getElementById('qrcode'),{text:currentAddr,width:150,height:150});
@@ -513,15 +497,6 @@ function showAssetMenu(id) {
   document.querySelectorAll('.cur_asset').forEach(el => el.textContent = asset.id);
   switchModalView('menu');
   document.getElementById('universal_modal').style.display = 'flex';
-}
-
-function showAssetMenuOld(id) {
-  const asset = assets.find(item=>item.id===id);
-  if (!asset) return;
-  document.getElementById('menu_title').textContent = asset.name;
-  document.querySelectorAll('.cur_asset').forEach(el=>el.textContent=asset.id);
-  switchModalView('menu');
-  document.getElementById('universal_modal').style.display='flex';
 }
 
 function closeModal(id) {
@@ -637,12 +612,6 @@ function switchModalView(view) {
   }
   document.querySelectorAll('.modal-view').forEach(el => el.classList.remove('active'));
   const target = document.getElementById('view_' + view);
-  if (target) target.classList.add('active');
-}
-
-function switchModalViewOld(view) {
-  document.querySelectorAll('.modal-view').forEach(el=>el.classList.remove('active'));
-  const target = document.getElementById('view_'+view);
   if (target) target.classList.add('active');
 }
 
@@ -830,7 +799,7 @@ async function fetchStonQuote(seq, units, from, to, key) {
     }
     const impact = Number(q.price_impact);
     if (Number.isFinite(impact)) {
-      lines.push('Влияние на цену: ' + (impact * 100).toFixed(2) + '%');
+      lines.push('Влияние на цену: ' + Math.max(0, impact * 100).toFixed(2) + '%');
     }
     lines.push('Обновлено ' + new Date().toLocaleTimeString('ru-RU'));
     setSwapInfo(lines.join('\n'));
@@ -840,60 +809,6 @@ async function fetchStonQuote(seq, units, from, to, key) {
     lastQuoteKey = '';
     result.value = '—';
     setSwapInfo('Не удалось получить курс STON.fi: ' + error.message + '\nПопробуй ещё раз или измени сумму.');
-  }
-}
-
-async function fetchStonQuoteOld(seq, units, from, to, key) {
-  const result = document.getElementById('sw_res');
-  try {
-    const params = new URLSearchParams({
-      offer_address: from.addr,
-      ask_address: to.addr,
-      units: units,
-      slippage_tolerance: STON_SLIPPAGE
-    });
-    const response = await fetch(STON_API + '/v1/swap/simulate?' + params.toString(), {method: 'POST'});
-    if (!response.ok) throw new Error('HTTP ' + response.status);
-    const q = await response.json();
-    if (seq !== quoteSeq) return;
-    if (!q || !q.ask_units) throw new Error('в ответе нет суммы');
-    lastQuote = q;
-    lastQuoteKey = key;
-    result.value = fromUnits(q.ask_units, to.decimals, 6);
-
-    const lines = ['Курс STON.fi · сеть TON'];
-    const inAmt = Number(fromUnits(units, from.decimals));
-    const outAmt = Number(fromUnits(q.ask_units, to.decimals));
-    if (inAmt > 0 && outAmt > 0) {
-      lines.push('1 ' + from.label + ' ≈ ' + Number((outAmt / inAmt).toPrecision(6)) + ' ' + to.label);
-    }
-    if (q.min_ask_units) {
-      lines.push('Минимум при проскальзывании 1%: ' + fromUnits(q.min_ask_units, to.decimals, 6) + ' ' + to.label);
-    }
-    const impact = Number(q.price_impact);
-    if (Number.isFinite(impact)) {
-      lines.push('Влияние на цену: ' + (impact * 100).toFixed(2) + '%');
-    }
-    lines.push('Обновлено ' + new Date().toLocaleTimeString('ru-RU'));
-    setSwapInfo(lines.join('\n'));
-  } catch (error) {
-    if (seq !== quoteSeq) return;
-    lastQuote = null;
-    lastQuoteKey = '';
-    result.value = '—';
-    setSwapInfo('Не удалось получить курс STON.fi: ' + error.message + '\nПопробуй ещё раз или измени сумму.');
-  }
-}
-
-function calculateSwapOld() {
-  const amount = Number(document.getElementById('sw_val').value);
-  const result = document.getElementById('sw_res');
-  const from = assets.find(a=>a.id===swapFrom);
-  const to = assets.find(a=>a.id===swapTo);
-  if (amount>0 && from && to && from.price>0 && to.price>0) {
-    result.value=((amount*from.price)/to.price).toFixed(6);
-  } else {
-    result.value='0.0';
   }
 }
 
@@ -1018,41 +933,6 @@ async function sendPendingSwap() {
   }
 }
 
-async function sendPendingSwapPrev() {
-  const pending = pendingSwap;
-  if (!pending) return;
-  if (Date.now() - lastSendAt < SWAP_SEND_GUARD) {
-    setSwapInfo('Подожди: предыдущий обмен ещё обрабатывается.');
-    return;
-  }
-  swapBusy = true;
-  const btn = swapButton();
-  if (btn) btn.disabled = true;
-  try {
-    setSwapInfo('Открываю Tonkeeper…\nПроверь в кошельке получателя и сумму, затем подтверди.');
-    const account = tonConnectUI.account;
-    lastSendAt = Date.now();
-    pendingSwap = null;
-    await tonConnectUI.sendTransaction({
-      validUntil: pending.prepared.validUntil,
-      network: '-239',
-      from: account ? account.address : undefined,
-      messages: [pending.prepared.message]
-    });
-    trackSwapResult(pending);
-  } catch (error) {
-    if (isUserReject(error)) {
-      lastSendAt = 0;
-      setSwapInfo('Отменено в кошельке. Ничего не списано.');
-    } else {
-      setSwapInfo('Не удалось отправить: ' + (error && error.message ? error.message : error) + '\nПрежде чем пробовать снова, проверь историю в Tonkeeper.');
-    }
-  } finally {
-    swapBusy = false;
-    resetSwapButton();
-  }
-}
-
 async function confirmSwap() {
   if (swapBusy) return;
   if (!STON_TOKENS[swapFrom] || !STON_TOKENS[swapTo]) {
@@ -1094,51 +974,6 @@ async function confirmSwap() {
   } finally {
     swapBusy = false;
   }
-}
-
-async function confirmSwapPrev() {
-  if (swapBusy) return;
-  if (!STON_TOKENS[swapFrom] || !STON_TOKENS[swapTo]) {
-    setSwapInfo('Реальный обмен пока доступен только для пары GRAM ⇄ USDT.');
-    return;
-  }
-  if (!tonConnectUI || !tonConnectUI.connected || !currentAddr) {
-    setSwapInfo('Сначала подключи кошелёк на экране с кошельком (правая иконка внизу).');
-    return;
-  }
-  if (!window.SynSwap) {
-    setSwapInfo('Модуль обмена ещё загружается. Подожди пару секунд и нажми снова.');
-    return;
-  }
-  swapBusy = true;
-  setSwapInfo('Готовлю транзакцию…');
-  try {
-    const prepared = await window.SynSwap.prepare({
-      from: swapFrom,
-      to: swapTo,
-      amountText: document.getElementById('sw_val').value,
-      walletAddress: currentAddr,
-      balanceGram: balanceTON
-    });
-    setSwapInfo(prepared.summaryText + '\n\nПРОВЕРКА: транзакция собрана, но НЕ отправлена.');
-  } catch (error) {
-    setSwapInfo('Не удалось подготовить обмен: ' + error.message);
-  } finally {
-    swapBusy = false;
-  }
-}
-
-function confirmSwapOld() {
-  if (!tonConnectUI || !tonConnectUI.connected) {
-    tg.showAlert('Сначала подключи кошелёк.');
-    return;
-  }
-  const amount=Number(document.getElementById('sw_val').value);
-  if (!Number.isFinite(amount) || amount<=0) {
-    tg.showAlert('Введи корректную сумму.');
-    return;
-  }
-  tg.showAlert('Это пока калькулятор курса. Реальный обмен через DEX ещё не подключён; средства не отправлялись.');
 }
 
 const SEND_MAX_GRAM = '1';
@@ -1304,112 +1139,6 @@ async function confirmSend() {
   setSendInfo('Проверь данные:\nОтправить ' + fromUnits(units, 9) + ' GRAM\nПолучатель:\n' + addr.friendly + '\n\nЕсли всё верно, нажми «Отправить в Tonkeeper» в течение минуты. Перевод необратим.');
 }
 
-async function confirmSendPrev() {
-  if (sendBusy) return;
-  if (!tonConnectUI || !tonConnectUI.connected || !currentAddr) {
-    tg.showAlert('Сначала подключи кошелёк.');
-    return;
-  }
-  if (menuAssetId !== 'GRAM') {
-    tg.showAlert('Сейчас можно отправлять только GRAM.');
-    return;
-  }
-  const addr = parseTonAddress(document.getElementById('send_addr').value);
-  if (!addr.ok) {
-    tg.showAlert(addr.reason);
-    return;
-  }
-  const units = toUnits(document.getElementById('send_amount').value, 9);
-  if (!units || units === '0') {
-    tg.showAlert('Введи корректную сумму.');
-    return;
-  }
-  if (document.getElementById('send_memo').value.trim()) {
-    tg.showAlert('Поле Memo пока не поддерживается в этой версии. Удали Memo перед отправкой.');
-    return;
-  }
-  if (BigInt(units) > BigInt(toUnits(SEND_MAX_GRAM, 9))) {
-    tg.showAlert('Лимит тестовой версии: не больше ' + SEND_MAX_GRAM + ' GRAM за один перевод.');
-    return;
-  }
-  const amountGram = Number(units) / 1000000000;
-  if (amountGram + SEND_FEE_RESERVE > balanceTON) {
-    tg.showAlert('Не хватает GRAM: нужна сумма плюс ' + SEND_FEE_RESERVE + ' на комиссию сети. Баланс: ' + balanceTON.toFixed(4) + '.');
-    return;
-  }
-  const amountShown = fromUnits(units, 9);
-  tg.showConfirm('Отправить ' + amountShown + ' GRAM на адрес:\n' + addr.friendly + '\n\nПроверь адрес до последнего символа. Перевод необратим.', async function (confirmed) {
-    if (!confirmed || sendBusy) return;
-    sendBusy = true;
-    try {
-      const account = tonConnectUI.account;
-      await tonConnectUI.sendTransaction({
-        validUntil: Math.floor(Date.now() / 1000) + 300,
-        network: '-239',
-        from: account ? account.address : undefined,
-        messages: [{ address: addr.friendly, amount: units }]
-      });
-      document.getElementById('send_addr').value = '';
-      document.getElementById('send_amount').value = '';
-      document.getElementById('send_memo').value = '';
-      tg.showAlert('Запрос передан кошельку. Подтверди перевод в Tonkeeper.');
-      setTimeout(loadRealBalances, 20000);
-      setTimeout(loadRealBalances, 60000);
-    } catch (error) {
-      if (isUserReject(error)) {
-        tg.showAlert('Отменено в кошельке. Ничего не списано.');
-      } else {
-        tg.showAlert('Ошибка отправки: ' + (error && error.message ? error.message : error) + '\nПроверь историю в Tonkeeper, прежде чем повторять.');
-      }
-    } finally {
-      sendBusy = false;
-    }
-  });
-}
-
-async function confirmSendOld() {
-  if (!tonConnectUI || !tonConnectUI.connected || !currentAddr) {
-    tg.showAlert('Сначала подключи кошелёк.');
-    return;
-  }
-  const toAddress=document.getElementById('send_addr').value.trim();
-  const amount=Number(document.getElementById('send_amount').value);
-  const memo=document.getElementById('send_memo').value.trim();
-
-  if (!toAddress) {
-    tg.showAlert('Введи адрес получателя.');
-    return;
-  }
-  if (!Number.isFinite(amount) || amount<=0) {
-    tg.showAlert('Введи корректную сумму.');
-    return;
-  }
-  if (memo) {
-    tg.showAlert('Поле Memo пока не поддерживается в этой версии. Удали Memo перед отправкой.');
-    return;
-  }
-
-  tg.showConfirm('Проверь адрес получателя и сумму TON. Перевод может быть необратимым. Продолжить?',async confirmed=>{
-    if (!confirmed) return;
-    try {
-      const transaction={
-        validUntil:Math.floor(Date.now()/1000)+300,
-        messages:[{
-          address:toAddress,
-          amount:Math.floor(amount*1000000000).toString()
-        }]
-      };
-      await tonConnectUI.sendTransaction(transaction);
-      tg.showAlert('Запрос на отправку передан кошельку.');
-      document.getElementById('send_addr').value='';
-      document.getElementById('send_amount').value='';
-      document.getElementById('send_memo').value='';
-    } catch(error) {
-      tg.showAlert('Ошибка отправки: '+(error.message||String(error)));
-    }
-  });
-}
-
 async function loadUsdtBalance() {
   if (!currentAddr || !window.SynSwap || !window.SynSwap.getJettonBalance) return;
   try {
@@ -1438,23 +1167,6 @@ async function loadRealBalances() {
   updateMainBalance();
 }
 
-async function loadRealBalancesOld() {
-  if (!currentAddr) return;
-  try {
-    const response=await fetch('https://toncenter.com/api/v2/getAddressBalance?address='+encodeURIComponent(currentAddr));
-    if (!response.ok) throw new Error('Toncenter HTTP '+response.status);
-    const data=await response.json();
-    if (data.ok) {
-      const nano=BigInt(data.result);
-      balanceTON=Number(nano)/1000000000;
-            document.getElementById('bal_GRAM').textContent=balanceTON.toFixed(4);
-      updateMainBalance();
-    }
-  } catch(error) {
-    console.warn('Не удалось загрузить баланс TON:',error);
-  }
-}
-
 function updateMainBalance() {
   const ton = assets.find(a => a.id === 'GRAM');
   const usdt = assets.find(a => a.id === 'USDT');
@@ -1464,12 +1176,6 @@ function updateMainBalance() {
   document.getElementById('main_balance').innerHTML = '$' + total.toFixed(2) + ' <span style="font-size:18px">USDT</span>';
   const usdtEl = document.getElementById('bal_USDT');
   if (usdtEl) usdtEl.textContent = usdtAmount > 0 ? usdtAmount.toFixed(4) : '0.00';
-}
-
-function updateMainBalanceOld() {
-    const ton=assets.find(a=>a.id==='GRAM');
-  const usd=(balanceTON*(ton && ton.price>0 ? ton.price : 0)).toFixed(2);
-  document.getElementById('main_balance').innerHTML='$'+usd+' <span style="font-size:18px">USDT</span>';
 }
 
 async function openCoinInfo(symbol) {
